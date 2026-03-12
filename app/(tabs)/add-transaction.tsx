@@ -129,7 +129,7 @@ export default function AddTransactionScreen() {
           {
             role: "system",
             content:
-              "You are a receipt analyzer. Extract the amount, date, and time from the receipt image. Return JSON with fields: amount (string, numeric value only), date (YYYY-MM-DD format), time (HH:MM:SS format), itemsDescription (string, optional).",
+              "You are a receipt analyzer. Extract the amount, date, and time from the receipt image. Return JSON with fields: amount (string, numeric value only), date (YYYY-MM-DD format), time (HH:MM:SS format), itemsDescription (string, optional). If the receipt is in French or Arabic, translate the itemsDescription to French.",
           },
           {
             role: "user",

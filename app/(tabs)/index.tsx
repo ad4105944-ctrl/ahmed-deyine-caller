@@ -1,20 +1,64 @@
-import { FlatList, Pressable, Text, View, ActivityIndicator } from "react-native";
+import { FlatList, Pressable, Text, View, ActivityIndicator, TextInput, Image } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/use-auth";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
 export default function HomeScreen() {
   const router = useRouter();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const [filterPeriod, setFilterPeriod] = useState<"all" | "today" | "week" | "month">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<any[] | null>(null);
 
   // Fetch payments
   const { data: payments = [], isLoading: paymentsLoading, refetch } = trpc.payments.list.useQuery(
     undefined,
     { enabled: isAuthenticated }
   );
+
+  const searchMutation = trpc.payments.search.useMutation();
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearchResults(null);
+      return;
+    }
+    setIsSearching(true);
+    try {
+      const results = await searchMutation.mutateAsync({ query: searchQuery });
+      setSearchResults(results);
+    } catch (error) {
+      console.error("Search failed:", error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const filteredPayments = useMemo(() => {
+    let list = searchResults !== null ? searchResults : payments;
+    
+    if (filterPeriod === "all") return list;
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    
+    return list.filter((p) => {
+      const pDate = new Date(p.transactionDate).getTime();
+      if (filterPeriod === "today") return pDate >= today;
+      if (filterPeriod === "week") return pDate >= today - 7 * 24 * 60 * 60 * 1000;
+      if (filterPeriod === "month") return pDate >= today - 30 * 24 * 60 * 60 * 1000;
+      return true;
+    });
+  }, [payments, searchResults, filterPeriod]);
+
+  const sortedPayments = useMemo(() => {
+    return [...filteredPayments].sort(
+      (a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()
+    );
+  }, [filteredPayments]);
 
   if (authLoading || paymentsLoading) {
     return (
@@ -27,6 +71,10 @@ export default function HomeScreen() {
   if (!isAuthenticated) {
     return (
       <ScreenContainer className="flex-1 items-center justify-center p-6">
+        <Image 
+          source={require("@/assets/images/logo.png")} 
+          style={{ width: 120, height: 120, borderRadius: 60, marginBottom: 20 }}
+        />
         <Text className="text-2xl font-bold text-foreground mb-4">Saad Al-Jah</Text>
         <Text className="text-base text-muted text-center mb-8">
           Veuillez vous connecter pour continuer
@@ -40,10 +88,6 @@ export default function HomeScreen() {
       </ScreenContainer>
     );
   }
-
-  const sortedPayments = [...payments].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
 
   const handleAddTransaction = () => {
     router.push("/(tabs)/add-transaction");
@@ -70,13 +114,53 @@ export default function HomeScreen() {
     <ScreenContainer className="flex-1 p-4">
       {/* Header */}
       <View className="flex-row justify-between items-center mb-6">
-        <Text className="text-3xl font-bold text-foreground">Saad Al-Jah</Text>
+        <View className="flex-row items-center">
+          <Image 
+            source={require("@/assets/images/logo.png")} 
+            style={{ width: 40, height: 40, borderRadius: 20, marginRight: 10 }}
+          />
+          <Text className="text-3xl font-bold text-foreground">Saad Al-Jah</Text>
+        </View>
         <Pressable
           onPress={handleAddTransaction}
           className="w-12 h-12 bg-primary rounded-full items-center justify-center"
         >
           <Text className="text-white text-2xl font-bold">+</Text>
         </Pressable>
+      </View>
+
+      {/* Search Bar */}
+      <View className="flex-row gap-2 mb-4">
+        <TextInput
+          className="flex-1 bg-surface border border-border rounded-lg px-4 py-2 text-foreground"
+          placeholder="Rechercher (ex: bouteille d'eau)..."
+          placeholderTextColor="#999"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onSubmitEditing={handleSearch}
+        />
+        <Pressable
+          onPress={handleSearch}
+          className="bg-primary px-4 py-2 rounded-lg justify-center"
+          disabled={isSearching}
+        >
+          {isSearching ? (
+            <ActivityIndicator size="small" color="white" />
+          ) : (
+            <Text className="text-white font-semibold">Gemini</Text>
+          )}
+        </Pressable>
+        {searchResults !== null && (
+          <Pressable
+            onPress={() => {
+              setSearchQuery("");
+              setSearchResults(null);
+            }}
+            className="bg-muted px-4 py-2 rounded-lg justify-center"
+          >
+            <Text className="text-foreground font-semibold">X</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Filter Buttons */}
@@ -109,8 +193,8 @@ export default function HomeScreen() {
       {/* Payments List */}
       {sortedPayments.length === 0 ? (
         <View className="flex-1 items-center justify-center">
-          <Text className="text-muted text-base">Aucune transaction pour le moment</Text>
-          <Text className="text-muted text-sm mt-2">Appuyez sur + pour ajouter une transaction</Text>
+          <Text className="text-muted text-base">Aucune transaction trouvée</Text>
+          <Text className="text-muted text-sm mt-2">Essayez de modifier vos filtres ou d'ajouter une transaction</Text>
         </View>
       ) : (
         <FlatList
