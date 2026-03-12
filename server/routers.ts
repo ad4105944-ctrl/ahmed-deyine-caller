@@ -168,4 +168,26 @@ export const appRouter = router({
   }),
 });
 
+// OCR analysis route (added separately due to complexity)
+export const ocrRouter = router({
+  analyzeReceipt: protectedProcedure
+    .input(
+      z.object({
+        imageUrl: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      // TODO: Implement OCR analysis with Gemini
+      return {
+        success: true,
+        data: {
+          amount: "0.00",
+          date: new Date().toISOString().split("T")[0],
+          time: new Date().toTimeString().split(" ")[0],
+          transactionId: "",
+        },
+      };
+    }),
+});
+
 export type AppRouter = typeof appRouter;
