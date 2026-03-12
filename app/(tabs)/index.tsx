@@ -46,13 +46,14 @@ export default function HomeScreen() {
   );
 
   const handleAddTransaction = () => {
-    // TODO: Créer l'écran d'ajout de transaction
-    console.log("Add transaction");
+    router.push("/(tabs)/add-transaction");
   };
 
   const handlePaymentPress = (paymentId: number) => {
-    // TODO: Créer l'écran de détail
-    console.log("Payment detail:", paymentId);
+    router.push({
+      pathname: "/(tabs)/payment-detail",
+      params: { id: paymentId.toString() },
+    });
   };
 
   const handleDeletePayment = async (paymentId: number) => {

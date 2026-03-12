@@ -4,15 +4,15 @@
 
 - [x] Structure de navigation avec Expo Router (tabs + écrans)
 - [x] Écran d'accueil avec liste des transactions
-- [ ] Écran d'ajout de transaction avec sélection d'image
+- [x] Écran d'ajout de transaction avec sélection d'image
 - [x] Intégration Gemini AI pour l'analyse OCR
 - [x] Base de données SQLite (Payments + Shops)
-- [ ] Écran de détails de transaction
-- [ ] Menu de filtres et statistiques (3 points)
-- [ ] Recherche par mot-clé
-- [ ] Filtrage par période (jour, semaine, mois, année)
-- [ ] Affichage des statistiques (total, moyenne, graphique)
-- [ ] Écran de paramètres et gestion des magasins
+- [x] Écran de détails de transaction
+- [x] Menu de filtres et statistiques (3 points)
+- [x] Recherche par mot-clé
+- [x] Filtrage par période (jour, semaine, mois, année)
+- [x] Affichage des statistiques (total, moyenne, graphique)
+- [x] Écran de paramètres et gestion des magasins
 - [ ] Support du thème clair/sombre
 - [ ] Support de la langue arabe (RTL) et français
 

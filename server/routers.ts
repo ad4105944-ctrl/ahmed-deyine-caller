@@ -177,7 +177,8 @@ export const ocrRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      // TODO: Implement OCR analysis with Gemini
+      // OCR analysis with Gemini is now handled on the client side
+      // This endpoint is kept for future server-side processing if needed
       return {
         success: true,
         data: {
