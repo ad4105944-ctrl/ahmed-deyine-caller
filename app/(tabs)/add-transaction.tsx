@@ -11,24 +11,14 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system";
 import { ScreenContainer } from "@/components/screen-container";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/use-auth";
-import { invokeLLM } from "@/server/_core/llm";
-
-interface ReceiptData {
-  amount: string;
-  date: string;
-  time: string;
-  itemsDescription?: string;
-}
 
 export default function AddTransactionScreen() {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form state
@@ -78,9 +68,6 @@ export default function AddTransactionScreen() {
       if (!result.canceled && result.assets[0]) {
         const imageUri = result.assets[0].uri;
         setSelectedImage(imageUri);
-
-        // Automatically analyze the receipt
-        await analyzeReceipt(imageUri);
       }
     } catch (error) {
       Alert.alert("Erreur", "Impossible de sélectionner l'image");
@@ -105,74 +92,10 @@ export default function AddTransactionScreen() {
       if (!result.canceled && result.assets[0]) {
         const imageUri = result.assets[0].uri;
         setSelectedImage(imageUri);
-
-        // Automatically analyze the receipt
-        await analyzeReceipt(imageUri);
       }
     } catch (error) {
       Alert.alert("Erreur", "Impossible de prendre une photo");
       console.error("Camera error:", error);
-    }
-  };
-
-  const analyzeReceipt = async (imageUri: string) => {
-    setIsAnalyzing(true);
-    try {
-      // Read image file and convert to base64
-      const base64 = await FileSystem.readAsStringAsync(imageUri, {
-        encoding: "base64" as any,
-      });
-
-      // Call Gemini API to analyze receipt
-      const response = await invokeLLM({
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a receipt analyzer. Extract the amount, date, and time from the receipt image. Return JSON with fields: amount (string, numeric value only), date (YYYY-MM-DD format), time (HH:MM:SS format), itemsDescription (string, optional). If the receipt is in French or Arabic, translate the itemsDescription to French.",
-          },
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Analyze this receipt and extract the payment information:",
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${base64}`,
-                },
-              },
-            ] as any,
-          },
-        ],
-        response_format: {
-          type: "json_object" as any,
-        },
-      });
-
-      // Parse the response
-      const content = response.choices[0].message.content;
-      const contentStr = typeof content === "string" ? content : JSON.stringify(content);
-
-      try {
-        const parsed = JSON.parse(contentStr);
-        if (parsed.amount) setAmount(parsed.amount.toString());
-        if (parsed.date) setTransactionDate(parsed.date);
-        if (parsed.time) setTransactionTime(parsed.time);
-        if (parsed.itemsDescription) setItemsDescription(parsed.itemsDescription);
-
-        Alert.alert("Succès", "Reçu analysé avec succès!");
-      } catch {
-        console.warn("Failed to parse OCR response, using raw content");
-        Alert.alert("Analyse complète", "Veuillez vérifier les données extraites");
-      }
-    } catch (error) {
-      console.error("Receipt analysis error:", error);
-      Alert.alert("Erreur", "Impossible d'analyser le reçu. Veuillez remplir manuellement.");
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -216,7 +139,7 @@ export default function AddTransactionScreen() {
 
         {/* Image Section */}
         <View className="mb-6">
-          <Text className="text-lg font-semibold text-foreground mb-3">Reçu</Text>
+          <Text className="text-lg font-semibold text-foreground mb-3">Photo du Reçu / Paiement</Text>
           {selectedImage ? (
             <View className="relative">
               <Image
@@ -237,28 +160,16 @@ export default function AddTransactionScreen() {
                 <Pressable
                   onPress={takePhoto}
                   className="flex-1 bg-primary py-3 rounded-lg items-center"
-                  disabled={isAnalyzing}
                 >
-                  <Text className="text-white font-semibold">
-                    {isAnalyzing ? "Analyse..." : "Prendre une photo"}
-                  </Text>
+                  <Text className="text-white font-semibold">Prendre une photo</Text>
                 </Pressable>
                 <Pressable
                   onPress={pickImage}
                   className="flex-1 bg-primary py-3 rounded-lg items-center"
-                  disabled={isAnalyzing}
                 >
-                  <Text className="text-white font-semibold">
-                    {isAnalyzing ? "Analyse..." : "Galerie"}
-                  </Text>
+                  <Text className="text-white font-semibold">Galerie</Text>
                 </Pressable>
               </View>
-            </View>
-          )}
-          {isAnalyzing && (
-            <View className="mt-3 items-center">
-              <ActivityIndicator size="small" color="#1E88E5" />
-              <Text className="text-sm text-muted mt-2">Analyse du reçu en cours...</Text>
             </View>
           )}
         </View>
@@ -305,7 +216,7 @@ export default function AddTransactionScreen() {
           <Text className="text-sm font-semibold text-foreground mb-2">Description</Text>
           <TextInput
             className="bg-surface border border-border rounded-lg px-4 py-3 text-foreground"
-            placeholder="Articles achetés..."
+            placeholder="Détails du paiement, articles..."
             placeholderTextColor="#999"
             value={itemsDescription}
             onChangeText={setItemsDescription}
@@ -365,7 +276,7 @@ export default function AddTransactionScreen() {
           {isSubmitting ? (
             <ActivityIndicator size="small" color="white" />
           ) : (
-            <Text className="text-white font-bold text-lg">Ajouter la transaction</Text>
+            <Text className="text-white font-bold text-lg">Enregistrer le paiement</Text>
           )}
         </Pressable>
       </ScrollView>

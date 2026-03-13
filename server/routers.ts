@@ -71,39 +71,7 @@ export const appRouter = router({
     search: protectedProcedure
       .input(z.object({ query: z.string() }))
       .mutation(async ({ ctx, input }) => {
-        const paymentsList = await db.getUserPayments(ctx.user.id);
-        if (paymentsList.length === 0) return [];
-
-        const { invokeLLM } = await import("./_core/llm");
-        
-        const response = await invokeLLM({
-          messages: [
-            {
-              role: "system",
-              content: "You are a financial assistant. Given a list of transactions and a user query, identify which transactions match the query based on their description or amount. Return ONLY a JSON array of matching transaction IDs. Example: [1, 4, 7]"
-            },
-            {
-              role: "user",
-              content: `Query: "${input.query}"\n\nTransactions:\n${paymentsList.map(p => `ID: ${p.id}, Amount: ${p.amount}, Date: ${p.transactionDate}, Description: ${p.itemsDescription || 'N/A'}`).join('\n')}`
-            }
-          ],
-          response_format: { type: "json_object" as any }
-        });
-
-        try {
-          const content = response.choices[0].message.content;
-          const contentStr = typeof content === "string" ? content : JSON.stringify(content);
-          const parsed = JSON.parse(contentStr);
-          const matchingIds = Array.isArray(parsed) ? parsed : (parsed.matchingIds || parsed.ids || []);
-          return paymentsList.filter(p => matchingIds.includes(p.id));
-        } catch (error) {
-          console.error("Failed to parse Gemini search response:", error);
-          // Fallback to simple text search
-          return paymentsList.filter(p => 
-            p.itemsDescription?.toLowerCase().includes(input.query.toLowerCase()) ||
-            p.amount.includes(input.query)
-          );
-        }
+        return db.searchPayments(ctx.user.id, input.query);
       }),
 
     getById: protectedProcedure
@@ -206,7 +174,7 @@ export const appRouter = router({
   }),
 });
 
-// OCR analysis route (added separately due to complexity)
+// OCR analysis route (kept for structure but no longer uses Gemini)
 export const ocrRouter = router({
   analyzeReceipt: protectedProcedure
     .input(
@@ -215,8 +183,6 @@ export const ocrRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      // OCR analysis with Gemini is now handled on the client side
-      // This endpoint is kept for future server-side processing if needed
       return {
         success: true,
         data: {

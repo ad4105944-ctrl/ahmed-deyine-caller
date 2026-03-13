@@ -1,4 +1,4 @@
-import { eq, and, gte, lte } from "drizzle-orm";
+import { eq, and, gte, lte, like, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, shops, payments, InsertShop, InsertPayment, Shop, Payment } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -130,6 +130,26 @@ export async function getUserPayments(userId: number): Promise<Payment[]> {
     .select()
     .from(payments)
     .where(eq(payments.userId, userId));
+}
+
+export async function searchPayments(userId: number, query: string): Promise<Payment[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  const searchPattern = `%${query}%`;
+  
+  return db
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.userId, userId),
+        or(
+          like(payments.itemsDescription, searchPattern),
+          like(payments.amount, searchPattern)
+        )
+      )
+    );
 }
 
 export async function getPaymentsByDateRange(
