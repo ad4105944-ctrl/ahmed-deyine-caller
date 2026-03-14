@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
+import { Server } from "socket.io";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
@@ -29,6 +30,35 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  const io = new Server(server, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"],
+    },
+  });
+
+  // Socket.io for WebRTC signaling
+  io.on("connection", (socket) => {
+    console.log(`User connected: ${socket.id}`);
+
+    socket.on("join-room", (roomId) => {
+      socket.join(roomId);
+      console.log(`User ${socket.id} joined room: ${roomId}`);
+      socket.to(roomId).emit("user-connected", socket.id);
+    });
+
+    socket.on("signal", (data) => {
+      io.to(data.to).emit("signal", {
+        from: socket.id,
+        signal: data.signal,
+      });
+    });
+
+    socket.on("disconnect", () => {
+      console.log(`User disconnected: ${socket.id}`);
+      io.emit("user-disconnected", socket.id);
+    });
+  });
 
   // Enable CORS for all routes - reflect the request origin to support credentials
   app.use((req, res, next) => {
